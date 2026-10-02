@@ -1,136 +1,104 @@
-# notSafe. 🛡️
+# notSafe — Password Audit & Breach Intelligence 🛡️
 
-> Enterprise password auditing and breach monitoring platform for SMEs.
+> **TL;DR (FR)** : Plateforme d'audit de sécurité des mots de passe et de détection de fuites de données implémentant le protocole **k-anonymat**. Conçue avec un backend **Python / Flask (RESTX, JWT, Rate Limiting)** et une interface moderne, elle permet de vérifier si un mot de passe a été compromis sans jamais envoyer le mot de passe en clair ni son empreinte complète sur le réseau. Orchestration complète via **Docker & Docker Compose**.
 
-*Titre Professionnel DWWM 2026 · IMIE Paris · Igor Luna de Oliveira*
-
----
-
-## What it does
-
-**notSafe.** helps companies move from reactive to preventive security through three tools:
-
-- **Password Auditor** — checks passwords against 800M+ leaked credentials using the HIBP k-anonymity protocol. Only the first 5 characters of the SHA-1 hash are ever sent — the full password never leaves the browser.
-- **Email Monitor** — scans corporate email addresses against dark web breach databases via XposedOrNot API.
-- **Company Dashboard** — department-level risk scoring, breach trends, and a shareable employee self-audit portal.
+A privacy-preserving security platform that audits password strength and monitors credential breaches using cryptographic **k-anonymity protocols**.
 
 ---
 
-## Stack
+## 🔒 The k-Anonymity Privacy Model
 
-| Layer | Tech |
-|-------|------|
-| Frontend | React 18, Vite, Bootstrap 5, Chart.js, i18next (EN/FR) |
-| Backend | Flask (Python 3), Flask-RESTX, Swagger/OpenAPI |
-| SQL | SQLAlchemy + Flask-Migrate (PostgreSQL / SQLite) |
-| NoSQL | MongoDB + PyMongo (anonymous usage logs, aggregations) |
-| Auth | JWT (PyJWT, 24h), Bcrypt, Web Crypto API (client-side hashing) |
-| DevOps | Docker, Docker Compose, Nginx |
-| Testing | Pytest (68 tests) |
+When verifying passwords, traditional lookup models expose credentials over the wire. **notSafe** adheres to strict k-anonymity:
 
----
-
-## Security design
-
-| Concern | Solution |
-|---------|---------|
-| Password privacy | K-anonymity — only SHA-1 prefix (5 chars) sent to HIBP |
-| Client-side hashing | `crypto.subtle.digest` — password never sent as plaintext |
-| Auth | JWT HS256 with `@token_required` decorator |
-| Password reset | Separate `type: password_reset` token — cannot access dashboard |
-| XSS | HTML tag stripping + `html.escape()` on all user input |
-| SQL injection | SQLAlchemy ORM — no raw queries |
-| Rate limiting | Flask-Limiter (60/min HIBP, 10/min email scan) |
-| Company isolation | All queries scoped to `current_user.company_id` |
-| Anti-enumeration | `forgot-password` always returns 200 |
-
----
-
-## Project structure
-
-```
-notSafe/
-├── backend/
-│   ├── app/
-│   │   ├── controllers/    # auth, dashboard, public, tools
-│   │   ├── models/         # Company, User, Department (SQL)
-│   │   ├── services/       # AuthService, AnalyticsService
-│   │   └── utils/          # @token_required decorator
-│   ├── tests/              # 68 tests across 4 suites
-│   ├── run.py
-│   ├── requirements.txt
-│   └── Dockerfile
-├── frontend/
-│   ├── src/
-│   │   ├── pages/          # Home, Dashboard, EmailChecker...
-│   │   ├── components/     # Navbar, Footer, PasswordForm
-│   │   ├── context/        # ThemeContext (dark/light)
-│   │   ├── hooks/          # usePasswordHasher (Web Crypto)
-│   │   ├── lib/            # api.js (Axios + JWT interceptor)
-│   │   └── i18n.js         # EN/FR translations
-│   └── Dockerfile
-├── userCase/               # UML diagrams
-├── .env.example
-├── .gitignore
-├── .dockerignore
-└── docker-compose.yml
+```text
+User Password: "Password123"
+      │
+      ▼ (SHA-1 / SHA-256)
+Full Hash:  CBFDAC6008F9CAB4083784CBD1874F76618D2A97
+            └──┬──┘ └──────────────────┬─────────────────┘
+         Prefix (5 chars)        Suffix (Remaining chars)
+               │                               │
+               ▼                               │
+    Sent to Server / API                       │
+  "GET /range/CBFDA"                           │
+               │                               │
+               ▼                               ▼
+    Server returns list of            Client locally checks
+    all matching suffixes             if suffix is in list
+                                      (Zero Plaintext Leakage)
 ```
 
----
-
-## Quick start (Docker)
-
-```bash
-git clone https://github.com/IgorLuna10/notSafe.git
-cd notSafe
-
-cp .env.example .env
-# Fill in your values in .env
-
-docker-compose up -d --build
-```
-
-| Service | URL |
-|---------|-----|
-| Frontend | http://localhost:5173 |
-| Backend API | http://localhost:5001 |
-| Swagger UI | http://localhost:5001/docs |
+1. The client hashes the password locally.
+2. Only the first **5 characters** (prefix) are transmitted to the server.
+3. The server returns a list of candidate suffixes that match the prefix.
+4. The client matches the remainder locally. **The full hash and plaintext never leave the client.**
 
 ---
 
-## Tests
+## ⚡ Key Highlights
 
-```bash
-cd backend
-pytest -v
-```
-
-| Suite | What it covers |
-|-------|---------------|
-| `test_unit_pure.py` | Sanitization, validators, entropy — no DB |
-| `test_integration_endpoints.py` | All HTTP endpoints (SQLite in-memory, MongoDB mocked) |
-| `test_security.py` | JWT attacks (expired, forged, `alg:none`), XSS, company isolation |
-| `test_functional_journeys.py` | Register → Login → Dashboard, password reset, employee portal |
+- **RESTful API with Swagger/OpenAPI**: Fully documented endpoints powered by `Flask-RESTX`.
+- **Defensive API Hardening**: IP rate-limiting (`Flask-Limiter`), secure password hashing (`Bcrypt`), and JWT token authentication.
+- **High-Performance Caching**: In-memory caching (`Flask-Caching`) for high-throughput range requests.
+- **Containerized Architecture**: Multi-container setup with MongoDB, Flask Backend, and React Frontend managed through Docker Compose.
+- **Automated Test Coverage**: Comprehensive integration and unit tests using `pytest`.
 
 ---
 
-## Environment variables
+## 🛠 Tech Stack
 
-Copy `.env` and fill in your values.
-
-```env
-SECRET_KEY=
-DATABASE_URL=
-MONGO_URI=
-PORT=
-ADMIN_PASSWORD=
-MASTER_API_KEY=
-RAPID_AI_KEY=
-VITE_API_KEY=
-```
+| Layer | Technology |
+| :--- | :--- |
+| **Backend Framework** | Python 3, Flask, Flask-RESTX |
+| **Security & Auth** | Flask-Bcrypt, PyJWT, Flask-Limiter |
+| **Databases & Cache** | MongoDB (PyMongo), SQLAlchemy, Flask-Caching |
+| **DevOps & Containers** | Docker, Docker Compose |
+| **Testing** | Pytest |
 
 ---
 
-## Author
+## 🚀 Quick Start
 
-**Igor Luna de Oliveira** — Candidat DWWM · Session Mai 2026 · IMIE Paris
+### Option A: Running with Docker Compose (Recommended)
+
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/IgorLuna10/notSafe.git
+   cd notSafe
+   ```
+
+2. **Launch all containers:**
+   ```bash
+   docker compose up --build
+   ```
+   - Frontend: `http://localhost:3000`
+   - Backend & Swagger UI: `http://localhost:5001`
+
+### Option B: Local Backend Development
+
+1. **Navigate to backend and configure environment:**
+   ```bash
+   cd backend
+   python3 -m venv .venv
+   source .venv/bin/activate
+   pip install -r requirements.txt
+   cp .env.example .env
+   ```
+
+2. **Run tests:**
+   ```bash
+   pytest
+   ```
+
+3. **Start the API:**
+   ```bash
+   python run.py
+   ```
+
+---
+
+## 💡 What I Learned
+
+- **Cryptographic Privacy Protocols**: Implemented zero-knowledge and k-anonymity validation to audit credentials safely without exposing user secrets.
+- **API Defense & Abuse Prevention**: Engineered multi-tiered rate limiting, JWT lifecycle management, and request validation to mitigate brute-force vector attacks.
+- **Microservice Orchestration**: Managed multi-service container networking and volume persistence across MongoDB and Flask services with Docker Compose.
