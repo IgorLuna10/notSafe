@@ -72,3 +72,10 @@ desktop.ini
 .gitlab-ci.yml
 .travis.yml
 .DS_Store
+
+# Tests (keep local only)
+backend/tests/
+backend/conftest.py
+backend/pytest.ini
+.pytest_cache/
+**/.pytest_cache/
