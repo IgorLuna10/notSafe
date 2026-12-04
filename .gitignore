@@ -23,3 +23,10 @@ frontend/.env.local
 frontend/.env.development.local
 frontend/.env.test.local
 frontend/.env.production.local
+
+# Tests (keep local only)
+backend/tests/
+backend/conftest.py
+backend/pytest.ini
+.pytest_cache/
+**/.pytest_cache/
